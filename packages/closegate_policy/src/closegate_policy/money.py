@@ -108,8 +108,10 @@ class Money:
         if not isinstance(minor, int):
             raise TypeError(f"Money.from_minor requires int, got {type(minor).__name__}")
         spec = lookup(currency)
-        scale = Decimal(10) ** spec.exponent
-        return cls(Decimal(minor) / scale, currency)
+        with localcontext() as ctx:
+            ctx.prec = max(ctx.prec, len(str(abs(minor))) + 1)
+            amount = Decimal(minor) / (Decimal(10) ** spec.exponent)
+        return cls(amount, currency)
 
     @classmethod
     def zero(cls, currency: str) -> Money:
@@ -208,7 +210,9 @@ class Money:
         supports; call quantize_to_currency() first to round explicitly.
         """
         spec = lookup(self.currency)
-        scaled = self.amount * (Decimal(10) ** spec.exponent)
+        with localcontext() as ctx:
+            ctx.prec = max(ctx.prec, len(self.amount.as_tuple().digits) + spec.exponent + 1)
+            scaled = self.amount * (Decimal(10) ** spec.exponent)
         if scaled != scaled.to_integral_value():
             raise ValueError(
                 f"{self.amount} {self.currency} has more precision than "

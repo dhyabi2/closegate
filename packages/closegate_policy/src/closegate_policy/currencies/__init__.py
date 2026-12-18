@@ -97,6 +97,7 @@ _CRYPTO: dict[str, CurrencySpec] = {
         CurrencySpec("ETH", 18, "crypto", "Ether"),
         CurrencySpec("USDC", 6, "crypto", "USD Coin"),
         CurrencySpec("USDT", 6, "crypto", "Tether"),
+        CurrencySpec("XNO", 30, "crypto", "Nano"),
     ]
 }
 

@@ -216,6 +216,18 @@ def test_quantize_to_currency_crypto_high_precision():
     assert eth.amount == Decimal("0.123456789012345678")
 
 
+def test_quantize_to_currency_xno_raw_precision():
+    # XNO = 30 dp (1 XNO = 10**30 raw).
+    xno = Money("1.0000000000000000000000000000004", "XNO").quantize_to_currency()
+    assert xno.amount == Decimal("1.000000000000000000000000000000")
+
+
+def test_from_minor_keeps_every_digit_past_28():
+    raw = 1234567890123456789012345678901234
+    assert Money.from_minor(raw, "XNO").amount == Decimal("1234.567890123456789012345678901234")
+    assert Money.from_minor(raw, "XNO").to_minor() == raw
+
+
 def test_quantize_invalid_mode_raises():
     with pytest.raises(ValueError, match="Unknown rounding mode"):
         Money("1.00", "USD").quantize(2, mode="up")  # type: ignore[arg-type]
@@ -237,6 +249,9 @@ def test_to_minor_round_trips():
         ("1.000", "USD", 100),
         ("1.234", "KWD", 1234),
         ("5", "JPY", 5),
+        ("123456789012.123456789012345678", "ETH", 123456789012123456789012345678),
+        ("1234.567890123456789012345678901234", "XNO", 1234567890123456789012345678901234),
+        ("0.000001", "XNO", 1000000000000000000000000),
     ],
 )
 def test_to_minor_exact_values(amount, currency, expected):
@@ -247,7 +262,7 @@ def test_to_minor_exact_values(amount, currency, expected):
 
 @pytest.mark.parametrize(
     ("amount", "currency"),
-    [("1.005", "USD"), ("10.5", "JPY")],
+    [("1.005", "USD"), ("10.5", "JPY"), ("1.0000000000000000000000000000001", "XNO")],
 )
 def test_to_minor_raises_on_sub_minor_unit_precision(amount, currency):
     with pytest.raises(ValueError, match="quantize_to_currency"):
