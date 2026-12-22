@@ -5,7 +5,20 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from closegate_policy.currencies import _REGISTRY
 from closegate_policy.money import Money, register_currency, to_decimal
+
+
+@pytest.fixture(autouse=True)
+def _xno_registered():
+    """XNO (Nano, 1 XNO = 10**30 raw) is not built in; the precision tests register it
+    locally, the way a deployment would, and remove it afterwards."""
+    added = "XNO" not in _REGISTRY
+    register_currency("XNO", 30, kind="crypto", name="Nano")
+    yield
+    if added:
+        _REGISTRY.pop("XNO", None)
+
 
 # --- to_decimal ----------------------------------------------------------------
 

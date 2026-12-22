@@ -46,7 +46,6 @@ Built-in:
 | BTC | 8 | crypto |
 | ETH | 18 | crypto |
 | USDC, USDT | 6 | crypto |
-| XNO | 30 | crypto |
 
 Extend at runtime:
 
