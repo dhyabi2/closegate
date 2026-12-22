@@ -1,0 +1,16 @@
+{
+  "session_id": "demo-session",
+  "transcript_path": "/tmp/t.jsonl",
+  "cwd": "/tmp",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__ormai__db.update",
+  "tool_input": {
+    "model": "JournalLine",
+    "id": 2,
+    "data": {
+      "amount": 500.0
+    }
+  },
+  "tool_use_id": "toolu_update_line"
+}

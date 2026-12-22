@@ -27,8 +27,11 @@ SMOKES=(
   "google-adk|uv run --project examples/google-adk python examples/google-adk/smoke_test.py"
   "crewai|uv run --project examples/crewai python examples/crewai/smoke_test.py"
   "slack-hitl-webhook|uv run python examples/slack-hitl-webhook/smoke_test.py"
+  "json-webhook-notifier|uv run python examples/json-webhook-notifier/smoke_test.py"
   "siem-audit-export|uv run python examples/siem-audit-export/smoke_test.py"
   "harness-hook|bash examples/harness-hook/e2e.sh"
+  "event-contract-hook|bash examples/event-contract-hook/e2e.sh"
+  "ormai-ledger|bash examples/ormai-ledger/e2e.sh"
   "mastra|npm --prefix templates/mastra-recon install --no-audit --no-fund --silent && npm --prefix templates/mastra-recon run --silent smoke"
 )
 

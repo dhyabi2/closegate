@@ -1,0 +1,12 @@
+{
+  "session_id": "demo-session",
+  "transcript_path": "/tmp/t.jsonl",
+  "cwd": "/tmp",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__ormai__db.query",
+  "tool_input": {
+    "model": "JournalLine"
+  },
+  "tool_use_id": "toolu_read_query"
+}

@@ -10,13 +10,14 @@ from pathlib import Path
 SCHEMA_FILE = Path(__file__).parent / "schema.sql"
 
 
-def connect(db_path: Path) -> sqlite3.Connection:
+def connect(db_path: Path, *, check_same_thread: bool = True) -> sqlite3.Connection:
     """Open a connection with sane defaults. Creates parent dir if needed."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     cx = sqlite3.connect(
         db_path,
         detect_types=sqlite3.PARSE_DECLTYPES | sqlite3.PARSE_COLNAMES,
         isolation_level=None,  # we manage transactions explicitly
+        check_same_thread=check_same_thread,
     )
     cx.row_factory = sqlite3.Row
     cx.execute("PRAGMA foreign_keys=ON;")

@@ -1,0 +1,28 @@
+# Tool-gate map for an OrmAI database MCP server.
+#
+# Uses `?` for the separator (e.g. `mcp__ormai__db?query`) so both
+# `db.query` and harness-normalized `db_query` match.
+#
+# Validate with: closegate-engine toolgate check examples/ormai-ledger/tool-gate.yaml
+tools:
+  "mcp__ormai__db?describe_schema":
+    effect: read
+  "mcp__ormai__db?query":
+    effect: read
+  "mcp__ormai__db?get":
+    effect: read
+  "mcp__ormai__db?aggregate":
+    effect: read
+  "mcp__ormai__db?create":
+    effect: write
+    amount: data.amount
+    accounts: [data.account]
+  "mcp__ormai__db?update":
+    effect: write
+    require_approval: true
+  "mcp__ormai__db?delete":
+    effect: deny
+  "mcp__ormai__db?bulk_update":
+    effect: deny
+  "mcp__ormai__*":
+    effect: deny

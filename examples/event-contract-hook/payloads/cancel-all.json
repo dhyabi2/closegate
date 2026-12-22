@@ -1,0 +1,12 @@
+{
+  "session_id": "demo-session",
+  "transcript_path": "/tmp/t.jsonl",
+  "cwd": "/tmp",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__venue__cancel_all",
+  "tool_input": {
+    "scope": "all_open_orders"
+  },
+  "tool_use_id": "toolu_cancel_all"
+}

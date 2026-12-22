@@ -1293,13 +1293,13 @@ def mcp_inspect() -> None:
         ann = t.annotations
         hints = []
         if ann is not None:
-            if ann.readOnlyHint:
+            if ann.read_only_hint:
                 hints.append("read-only")
-            if ann.destructiveHint:
+            if ann.destructive_hint:
                 hints.append("destructive")
-            if ann.idempotentHint and not ann.readOnlyHint:
+            if ann.idempotent_hint and not ann.read_only_hint:
                 hints.append("idempotent")
-            if ann.openWorldHint:
+            if ann.open_world_hint:
                 hints.append("open-world")
         tier = (t.meta or {}).get(TIER_META_KEY, "?")
         table.add_row(t.name, tier, ", ".join(hints), t.title or "")
@@ -1312,7 +1312,7 @@ def mcp_inspect() -> None:
         console.print(f"  - {r.uri}")
     console.print("\n[bold]Resource templates[/bold]")
     for t in templates:
-        console.print(f"  - {t.uriTemplate}")
+        console.print(f"  - {t.uri_template}")
 
 
 # ---------------------------------------------------------------------------
@@ -1449,7 +1449,8 @@ def toolgate_pending(
     """List tool calls waiting for a human approval."""
     from closegate_engine.toolgate import ToolGate
 
-    rows = ToolGate(load_settings()).pending()
+    with ToolGate(load_settings()) as gate:
+        rows = gate.pending()
     if json_output:
         typer.echo(json.dumps(rows, indent=2, default=str))
         return
@@ -1489,7 +1490,8 @@ def toolgate_approve(
 
     approver = os.environ.get("CLOSEGATE_ACTOR_ID", "")
     try:
-        audit_id = ToolGate(load_settings()).approve(request_id, approver, rationale)
+        with ToolGate(load_settings()) as gate:
+            audit_id = gate.approve(request_id, approver, rationale)
     except (ToolGateError, ActorSuspended) as exc:
         console.print(f"[red]✗[/red] {exc}")
         raise typer.Exit(code=1) from exc

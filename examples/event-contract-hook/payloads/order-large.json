@@ -1,0 +1,16 @@
+{
+  "session_id": "demo-session",
+  "transcript_path": "/tmp/t.jsonl",
+  "cwd": "/tmp",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__venue__place_order",
+  "tool_input": {
+    "contract_id": "EC-DEMO-2026-YES",
+    "side": "buy",
+    "quantity": 50000,
+    "limit_price": 0.50,
+    "notional_usd": 25000.0
+  },
+  "tool_use_id": "toolu_order_large"
+}

@@ -386,6 +386,44 @@ journal-large            exit 2  closegate requires human approval ...   (the ap
 journal-small            exit 2  closegate hook: the gate at http://127.0.0.1:59449 is unreachable ... blocked (fail closed).
 ```
 
+## Python library and client
+
+If your host runs in Python, you can call the gate in-process without starting an HTTP server, or call a running server with `ToolGateClient` (both return identical `ToolDecision` objects):
+
+```python
+from pathlib import Path
+from closegate_engine.config import EngineSettings
+from closegate_engine.toolgate import ToolCall, ToolGate, ToolGateClient, load_map
+
+# In-process (reuses one SQLite connection per thread; schema applied once)
+settings = EngineSettings(db_path=Path("data/recon.db"))
+with ToolGate(settings, load_map(Path("tool-gate.yaml"))) as gate:
+    decision = gate.decide(
+        ToolCall(tool_name="mcp__ledger__post_journal", tool_input={"lines": [...]}, actor_id="llm:my-agent")
+    )
+
+# Over HTTP (POST /gate/tool-call)
+client = ToolGateClient("http://127.0.0.1:8001", actor_id="llm:my-agent")
+decision = client.decide("mcp__ledger__post_journal", {"lines": [...]})
+```
+
+### Latency benchmark (Part 1 baseline)
+
+Measured with `python scripts/benchmark_toolgate.py --rows 1000 100000 --iterations 50` on Windows 11, Python 3.13.1, 12 CPUs (in-process `TestClient` for HTTP):
+
+| Audit rows | Path | Case | p50 (ms) | p99 (ms) |
+|---:|---|---|---:|---:|
+| 1,000 | `ToolGate.decide()` | `allow` | 0.31 | 0.61 |
+| 1,000 | `POST /gate/tool-call` | `allow` | 23.44 | 26.11 |
+| 1,000 | `ToolGate.decide()` | `approval_check` | 5.93 | 7.39 |
+| 1,000 | `POST /gate/tool-call` | `approval_check` | 30.42 | 33.91 |
+| 100,000 | `ToolGate.decide()` | `allow` | 0.27 | 0.64 |
+| 100,000 | `POST /gate/tool-call` | `allow` | 24.15 | 32.40 |
+| 100,000 | `ToolGate.decide()` | `approval_check` | 684.45 | 943.55 |
+| 100,000 | `POST /gate/tool-call` | `approval_check` | 712.61 | 796.59 |
+
+`allow` stays sub-millisecond in-process regardless of audit log size; `approval_check` still scans `audit_events` until the indexed lookup follow-up lands after #114.
+
 ## Troubleshooting
 
 | Symptom | Fix |

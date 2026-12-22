@@ -14,6 +14,7 @@ from closegate_engine.toolgate import (
     APPROVAL_TTL,
     ToolCall,
     ToolGate,
+    ToolGateClient,
     ToolGateError,
     extract,
     load_map,
@@ -38,7 +39,8 @@ def _call(name: str, actor: str = AGENT) -> ToolCall:
 
 @pytest.fixture
 def gate(settings: EngineSettings) -> ToolGate:
-    return ToolGate(settings, load_map(EXAMPLE_MAP))
+    with ToolGate(settings, load_map(EXAMPLE_MAP)) as g:
+        yield g
 
 
 def _audit(settings: EngineSettings) -> list[dict]:
@@ -247,3 +249,128 @@ def test_route_with_a_broken_map_answers_503(settings, tmp_path):
         "/gate/tool-call", json=_payload("journal-small"), headers={"X-Actor-Id": AGENT}
     )
     assert r.status_code == 503
+
+
+def test_shared_connection_applies_schema_once(settings: EngineSettings, monkeypatch):
+    calls = 0
+    orig_apply = dbmod.apply_schema
+
+    def counting_apply(cx):
+        nonlocal calls
+        calls += 1
+        return orig_apply(cx)
+
+    monkeypatch.setattr(dbmod, "apply_schema", counting_apply)
+    with ToolGate(settings, load_map(EXAMPLE_MAP)) as g:
+        for _ in range(5):
+            assert g.decide(_call("journal-small")).decision == "allow"
+    assert calls == 1
+
+
+def test_http_and_in_process_decisions_are_identical(tmp_path: Path):
+    s_direct = EngineSettings(db_path=tmp_path / "direct.db", tool_gate_map=EXAMPLE_MAP)
+    s_http = EngineSettings(db_path=tmp_path / "http.db", tool_gate_map=EXAMPLE_MAP)
+    inputs = [
+        (_payload("journal-small"), AGENT),
+        (_payload("journal-large"), AGENT),
+        (_payload("payment-customer-funds"), AGENT),
+        (_payload("delete-journal"), AGENT),
+        ({"tool_name": "mcp__bank__wire", "tool_input": {"amount": 5}}, AGENT),
+        (_payload("journal-small"), "human:alice"),
+    ]
+    http_client = TestClient(build_http_app(s_http))
+    with ToolGate(s_direct, load_map(EXAMPLE_MAP)) as direct_gate:
+        for body, actor in inputs:
+            direct = direct_gate.decide(
+                ToolCall(
+                    tool_name=body["tool_name"],
+                    tool_input=body["tool_input"],
+                    actor_id=actor,
+                )
+            )
+            resp = http_client.post(
+                "/gate/tool-call",
+                json={"tool_name": body["tool_name"], "tool_input": body["tool_input"]},
+                headers={"X-Actor-Id": actor},
+            )
+            assert resp.status_code == 200
+            http_out = resp.json()
+            assert http_out["decision"] == direct.decision
+            assert http_out["reason"] == direct.reason
+            assert http_out["rule_text"] == direct.rule_text
+            assert http_out["rule_source"] == direct.rule_source
+            assert http_out["detail"] == direct.detail
+            assert bool(http_out.get("request_id")) == bool(direct.request_id)
+
+
+def test_toolgate_client_parses_response_and_errors(monkeypatch):
+    import io
+    import urllib.error
+    from email.message import Message
+
+    seen: dict[str, object] = {}
+
+    class FakeResp:
+        def __init__(self, payload: dict) -> None:
+            self._data = json.dumps(payload).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._data
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return None
+
+    def fake_urlopen(req, timeout=10.0):
+        seen["url"] = req.full_url
+        seen["actor"] = req.get_header("X-actor-id")
+        seen["auth"] = req.get_header("Authorization")
+        return FakeResp(
+            {
+                "decision": "allow",
+                "reason": "WITHIN_POLICY",
+                "rule_text": "No rule requires a human for this call.",
+                "rule_source": "system",
+                "detail": "",
+                "audit_id": 7,
+            }
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    client = ToolGateClient("http://127.0.0.1:8001", AGENT, auth_token="tok")
+    dec = client.decide("mcp__ledger__post_journal", {"amount": 10})
+    assert dec.decision == "allow"
+    assert dec.reason == "WITHIN_POLICY"
+    assert dec.audit_id == 7
+    assert seen["url"] == "http://127.0.0.1:8001/gate/tool-call"
+    assert seen["actor"] == AGENT
+    assert seen["auth"] == "Bearer tok"
+
+    def fail_urlopen(req, timeout=10.0):
+        raise urllib.error.HTTPError(
+            req.full_url, 503, "Unavailable", Message(), io.BytesIO(b'{"error":"down"}')
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fail_urlopen)
+    with pytest.raises(ToolGateError, match="HTTP 503"):
+        client.decide("mcp__ledger__post_journal", {"amount": 10})
+
+
+def test_multi_thread_use_and_close(settings: EngineSettings):
+    from concurrent.futures import ThreadPoolExecutor
+
+    g = ToolGate(settings, load_map(EXAMPLE_MAP))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: g.decide(_call("journal-small")).decision, range(4)))
+    assert results == ["allow"] * 4
+    g.close()
+    assert g.decide(_call("journal-small")).decision == "allow"
+    g.close()
+
+
+def test_toolgate_client_rejects_non_http_schemes():
+    for bad in ("file:///etc/passwd", "ftp://example.com/gate", "not-a-url"):
+        with pytest.raises(ToolGateError, match="http:// or https://"):
+            ToolGateClient(bad, AGENT)

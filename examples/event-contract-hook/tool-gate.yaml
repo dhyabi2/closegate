@@ -1,0 +1,22 @@
+# Tool-gate map for a simulated event-contract venue MCP server.
+#
+# Keys are fnmatch globs over the tool name as the harness reports it
+# (mcp__<server>__<tool>); the first matching entry wins, and a tool that
+# matches none is denied.
+#
+# Validate with: closegate-engine toolgate check examples/event-contract-hook/tool-gate.yaml
+tools:
+  "mcp__venue__list_markets":
+    effect: read
+  "mcp__venue__get_orderbook":
+    effect: read
+  "mcp__eventindex__check_order_compliance":
+    effect: read
+  "mcp__venue__place_order":
+    effect: write
+    amount: notional_usd
+  "mcp__venue__withdraw_funds":
+    effect: write
+    require_approval: true
+  "mcp__venue__*":
+    effect: deny

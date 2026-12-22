@@ -1,0 +1,77 @@
+{
+  "name": "closegate-notify-forwarder",
+  "active": true,
+  "nodes": [
+    {
+      "id": "webhook-trigger",
+      "name": "Closegate Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "closegate-notify",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "format-message",
+      "name": "Format Notification",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [480, 300],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "subject",
+              "value": "={{ '[closegate ' + ($json.payload.tier || $json.event) + '] ' + ($json.payload.summary || 'Escalation ' + $json.payload.match_id) }}"
+            },
+            {
+              "name": "body",
+              "value": "={{ 'Event: ' + $json.event + '\\nRule / Reason: ' + ($json.payload.rule_text || $json.payload.reason || '') + '\\nReview in closegate: ' + $json.payload.deeplink_url }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "send-email",
+      "name": "Forward Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [720, 300],
+      "parameters": {
+        "fromEmail": "closegate-notifications@example.com",
+        "toEmail": "finance-approvers@example.com",
+        "subject": "={{ $json.subject }}",
+        "text": "={{ $json.body }}"
+      }
+    }
+  ],
+  "connections": {
+    "Closegate Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Notification": {
+      "main": [
+        [
+          {
+            "node": "Forward Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

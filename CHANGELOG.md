@@ -59,6 +59,15 @@ All notable changes to closegate are documented here. The format follows [Keep a
 
 ### Changed
 
+- **MCP Python SDK 2.x.** `closegate-engine` and `closegate-agent` now require `mcp>=2.3,<3`
+  (1.x is no longer supported; the APIs differ too much to support both). The server is an
+  `MCPServer` (formerly `FastMCP`), so 2.x clients connect without the `server/discover`
+  validation errors 1.x logged on stderr; tool titles, annotations, the
+  `group.esploro.closegate/tier` `_meta` key, prompts, resources and gate results are
+  unchanged, and messages such as "No actor identity" still reach the client. Code that
+  embeds the engine and reads `mcp.types` fields must use 2.x snake_case names
+  (`structured_content`, `is_error`). The agent's MCP client uses `streamable_http_client`
+  with an `httpx2` client (#5)
 - **MCP tool errors are `isError: true` results** carrying `{"error", "error_code"}`
   (`not_found`, `invalid_argument`, `invalid_state`, `sod_violation`). The structured
   payload keeps the `error` key that existing clients read. Policy-gate envelopes
@@ -94,6 +103,12 @@ All notable changes to closegate are documented here. The format follows [Keep a
   precision to the operands' digit count, as `quantize()` already does. This affects ETH for very
   large amounts, and any registered currency with a large exponent (e.g. Nano at 30) for ordinary
   ones (#43).
+- `make skill-sync` now renders `.claude/skills/recon-operator/SKILL.md` instead of copying it
+  (#117): the override policy and hard rules are filled in from the seed spec with the
+  runtime's loader, `$<digit>` is escaped so Claude Code does not read `$0.18` as an argument,
+  the description says when to use it, and the extra fields sit under `metadata:`.
+  `tests/test_skill_sync.py` compares the committed copy with the render.
+- Corrected the MCP tool count and GitHub installation instructions on the docs home page, FAQs and architecture guides (#25).
 
 - The policy gate now applies the always-human account list and the materiality check to
   REJECT as well as CONFIRM (#85). An engine or `llm:` actor rejecting a match on an
